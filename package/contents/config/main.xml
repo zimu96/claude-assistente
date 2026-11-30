@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- cosa mostrare: entrambi | codice (solo Claude Code) | sito (solo claude.ai) -->
+    <entry name="uso" type="String"><default>entrambi</default></entry>
+    <entry name="modalita" type="String"><default>codice</default></entry>
+    <entry name="fisso" type="Bool"><default>false</default></entry>
+    <entry name="cartella" type="String"><default></default></entry>
+    <entry name="permessi" type="String"><default>default</default></entry>
+    <entry name="modello" type="String"><default></default></entry>
+    <entry name="comandoClaude" type="String"><default></default></entry>
+    <entry name="modelloVoce" type="String"><default></default></entry>
+    <entry name="browser" type="String"><default></default></entry>
+    <entry name="profiloSeparato" type="Bool"><default>false</default></entry>
+    <entry name="lingua" type="String"><default>it</default></entry>
+    <!-- quando il microfono si ferma (silenzio o clic): true = manda subito, false = scrive e aspetta -->
+    <entry name="inviaDopoVoce" type="Bool"><default>true</default></entry>
+    <!-- secondi di silenzio dopo i quali il microfono si ferma da solo -->
+    <entry name="silenzio" type="Int"><default>2</default></entry>
+    <!-- avvia il microfono all'apertura: mai | scorciatoia | sempre -->
+    <entry name="micAllApertura" type="String"><default>scorciatoia</default></entry>
+    <!-- microfono anche nella scheda claude.ai (il testo viene scritto nella chat del sito) -->
+    <entry name="micSito" type="Bool"><default>true</default></entry>
+    <!-- scorciatoie "apri claude.ai" e "apri Claude Code": codice Qt (tasto | modificatori), 0 = nessuna -->
+    <entry name="scorciatoiaSito" type="Int"><default>0</default></entry>
+    <entry name="scorciatoiaCodice" type="Int"><default>0</default></entry>
+    <entry name="larghezza" type="Int"><default>480</default></entry>
+    <entry name="altezza" type="Int"><default>680</default></entry>
+  </group>
+</kcfg>

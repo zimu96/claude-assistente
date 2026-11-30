@@ -1,0 +1,101 @@
+# Claude Assistente — widget per KDE Plasma 6
+
+Parla con Claude dal pannello di KDE Plasma 6, come Siri o Copilot: **Claude Code** (il programma sul
+computer, col tuo login) e **claude.ai** (il sito) nello stesso popup, con la dettatura vocale.
+
+> Widget **non ufficiale**, fatto da un utente: non è collegato ad Anthropic.
+> *Unofficial widget, not affiliated with Anthropic.* — [English below](#english)
+
+![Impostazioni: generale](screenshot/impostazioni-generale.png)
+
+## Cosa fa
+
+Nelle impostazioni scegli cosa usare:
+- **Tutti e due** (Claude Code e claude.ai, con le schede)
+- **Solo Claude Code**: il programma sul computer (serve un piano Pro, Max, Team, Enterprise o un account Console)
+- **Solo claude.ai**: il sito, va bene anche col **piano gratuito**
+
+Le schede:
+- **Claude Code**: chat a fumetti che usa il tuo `claude` già loggato. La conversazione resta salvata e
+  riprende da dove eri, anche se chiudi il popup o hai più schermi. Se Claude Code non è installato o manca
+  il login, il widget te lo dice e ti dà il comando giusto per la tua distribuzione.
+- **claude.ai**: il sito dentro il popup del widget (niente finestre esterne), col suo login, e riprende
+  l'ultima chat. Quando chiudi il popup, dopo 30 secondi la pagina viene messa a riposo e si ricarica da
+  sola quando lo riapri: così non pesa su Plasma.
+
+Il microfono:
+- dettatura locale con [whisper.cpp](https://github.com/ggerganov/whisper.cpp), in tutte e due le schede;
+  il testo compare mentre parli;
+- si ferma da solo quando smetti di parlare (secondi di silenzio a scelta, 2 di base) e poi, a scelta,
+  **manda subito** il messaggio oppure **scrive il testo e aspetta** che lo mandi tu;
+- su claude.ai il testo dettato viene scritto nella casella della chat del sito;
+- se non parli per 15 secondi si spegne da solo;
+- il modello vocale si scarica dalle impostazioni.
+
+Le scorciatoie da tastiera (impostazioni → «Scorciatoie e microfono»):
+- **Apri**: apre il popup sull'ultima scheda usata;
+- **Apri claude.ai** e **Apri Claude Code**: aprono direttamente quella scheda (se il popup è aperto
+  sull'altra, cambiano scheda). Premendo di nuovo la stessa scorciatoia il popup si chiude;
+- il microfono può partire da solo: solo quando apri con la scorciatoia, sempre, o mai;
+- le scorciatoie compaiono anche in Impostazioni di sistema → Scorciatoie → «Claude Assistente».
+
+E poi la **puntina** per tenere il popup aperto.
+
+![Scorciatoie e microfono](screenshot/scorciatoie-e-microfono.png)
+
+## Requisiti
+- KDE Plasma 6 e Python 3
+- Per la scheda claude.ai: Qt WebEngine (pacchetto `qt6-webengine`)
+- Per la scheda Claude Code: [Claude Code](https://code.claude.com/docs/en/setup) installato e con il login fatto.
+  - Installazione (serve `curl`): `curl -fsSL https://claude.ai/install.sh | bash`
+  - Login: `~/.local/bin/claude auth login` (si apre il browser)
+  - Il piano gratuito di claude.ai non comprende Claude Code: in quel caso usa «Solo claude.ai».
+- Per la voce: `whisper-cli` (pacchetto `whisper-cpp`) e PipeWire (`pw-record`) o ALSA (`arecord`)
+- Per le scorciatoie «Apri claude.ai / Apri Claude Code»: `busctl` (systemd) oppure `gdbus` (glib2)
+
+## Installazione
+
+**Dal negozio di KDE:** tasto destro sul pannello → *Aggiungi oggetti* → *Scarica nuovi oggetti* →
+*Scarica nuovi oggetti Plasma* → cerca «Claude Assistente».
+
+**Dal file:** scarica `claude-assistente-<versione>.plasmoid` dalle
+[Release](https://github.com/zimu96/claude-assistente/releases), poi tasto destro sul pannello →
+*Aggiungi oggetti* → *Scarica nuovi oggetti* → *Installa oggetto da file locale*.
+
+**Dal codice:**
+```sh
+git clone https://github.com/zimu96/claude-assistente.git
+cd claude-assistente
+./installa.sh        # installa/aggiorna e riavvia plasmashell
+./crea-zip.sh        # crea dist/claude-assistente-<versione>.plasmoid
+```
+
+## Dove salva i dati
+`~/.local/share/claude-assistente/` (conversazione, modelli vocali, profilo del browser).
+Se trova già dei modelli Whisper (per esempio quelli di VocalWisper), usa quelli.
+
+## Problemi e idee
+Apri una segnalazione nelle [Issues](https://github.com/zimu96/claude-assistente/issues).
+
+---
+
+## English
+
+A KDE Plasma 6 panel widget to talk to Claude: **Claude Code** (the CLI on your computer, with your own
+login) and **claude.ai** (the website) in one popup, with tabs. The interface is in Italian.
+
+- Voice dictation with whisper.cpp: it stops by itself when you stop talking, then sends the message
+  or waits for you to send it.
+- Keyboard shortcuts: open the popup, open claude.ai directly, open Claude Code directly.
+- Choose "Only claude.ai" if you are on the free plan (Claude Code needs a paid plan or a Console account).
+
+Requirements: Plasma 6, Python 3, `qt6-webengine`; `whisper-cpp` and PipeWire/ALSA for voice;
+Claude Code installed and logged in for the CLI tab.
+
+Install from *Add Widgets → Get New Widgets* (search "Claude Assistente"), or from the `.plasmoid` file in
+[Releases](https://github.com/zimu96/claude-assistente/releases).
+
+Unofficial project, not affiliated with or endorsed by Anthropic. "Claude" is a trademark of Anthropic.
+
+## Licenza / License
+[GPL-3.0-or-later](LICENSE) — © 2026 Zimu96, scritto insieme a Claude Code.

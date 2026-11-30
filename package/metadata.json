@@ -1,0 +1,26 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Zimu96",
+                "Website": "https://github.com/zimu96"
+            },
+            {
+                "Name": "Claude Code",
+                "Website": "https://claude.com/claude-code"
+            }
+        ],
+        "BugReportUrl": "https://github.com/zimu96/claude-assistente/issues",
+        "Category": "Utilities",
+        "Copyright": "© 2026 Zimu96",
+        "Description": "Parla con Claude dal pannello: Claude Code (locale, col tuo login) e claude.ai. Widget non ufficiale.",
+        "Icon": "claude-assistente",
+        "Id": "org.zimu96.claudeassistente",
+        "License": "GPL-3.0-or-later",
+        "Name": "Claude Assistente",
+        "Version": "1.0.0",
+        "Website": "https://github.com/zimu96"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
