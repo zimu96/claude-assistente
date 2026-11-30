@@ -6,6 +6,10 @@ computer, col tuo login) e **claude.ai** (il sito) nello stesso popup, con la de
 > Widget **non ufficiale**, fatto da un utente: non è collegato ad Anthropic.
 > *Unofficial widget, not affiliated with Anthropic.* — [English below](#english)
 
+L'icona nel pannello (la stella arancione): un clic e si apre il popup.
+
+![Icona nel pannello](screenshot/pannello.png)
+
 ![Impostazioni: generale](screenshot/impostazioni-generale.png)
 
 ## Cosa fa
