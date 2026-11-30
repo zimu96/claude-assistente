@@ -10,6 +10,13 @@ L'icona nel pannello (la stella arancione): un clic e si apre il popup.
 
 ![Icona nel pannello](screenshot/pannello.png)
 
+Il popup: a sinistra la scheda **Claude Code**, a destra la scheda **claude.ai**.
+
+<p>
+  <img src="screenshot/popup-claude-code.png" alt="Scheda Claude Code" width="49%">
+  <img src="screenshot/popup-claude-ai.png" alt="Scheda claude.ai" width="49%">
+</p>
+
 ![Impostazioni: generale](screenshot/impostazioni-generale.png)
 
 ## Cosa fa
