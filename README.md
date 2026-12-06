@@ -99,7 +99,7 @@ cd claude-assistente
 `~/.local/share/claude-assistente/` (conversazione, modelli vocali, profilo del browser).
 Se trova già dei modelli Whisper (per esempio quelli di VocalWisper), usa quelli.
 
-![Informazioni](screenshot/informazioni.png)
+![Informazioni](screenshot/informazioni-1.1.3.png)
 
 ## Problemi e idee
 Apri una segnalazione nelle [Issues](https://github.com/zimu96/claude-assistente/issues).
