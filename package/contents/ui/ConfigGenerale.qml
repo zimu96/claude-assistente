@@ -106,7 +106,9 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
-            text: i18n("Claude Code va installato sul computer, col login fatto, e serve un piano Pro, Max, Team, Enterprise o un account Console. Con il piano gratuito di claude.ai scegli «Solo claude.ai».")
+            text: pagina.usoScelto === "desktop"
+                  ? i18n("Claude Desktop è l'app di Anthropic per il computer: va installata, col login fatto nell'app, e va bene anche col piano gratuito.")
+                  : i18n("Claude Code va installato sul computer, col login fatto, e serve un piano Pro, Max, Team, Enterprise o un account Console. Con il piano gratuito di claude.ai scegli «Solo claude.ai».")
         }
         QQC2.Label {
             visible: pagina.usoScelto === "desktop"
