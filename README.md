@@ -25,6 +25,7 @@ Nelle impostazioni scegli cosa usare:
 - **Tutti e due** (Claude Code e claude.ai, con le schede)
 - **Solo Claude Code**: il programma sul computer (serve un piano Pro, Max, Team, Enterprise o un account Console)
 - **Solo claude.ai**: il sito, va bene anche col **piano gratuito**
+- **Claude Desktop**: l'app di Anthropic, se è installata (vedi sotto)
 
 Le schede:
 - **Claude Code**: chat a fumetti che usa il tuo `claude` già loggato. La conversazione resta salvata e
@@ -52,6 +53,15 @@ Le scorciatoie da tastiera (impostazioni → «Scorciatoie e microfono»):
 
 E poi la **puntina** per tenere il popup aperto.
 
+**Claude Desktop** (dalla 1.1.0, la scelta compare solo se l'app è installata): su Wayland la finestra di
+un altro programma non si può mettere dentro un widget, quindi il clic sull'icona (o la scorciatoia «Apri»)
+porta la **finestra vera** di Claude Desktop subito sotto l'icona, senza bordo e sopra le altre, come una
+tendina, con una barretta sopra (dello stesso colore della finestra, chiara o scura come il tema scelto in
+Claude Desktop) e il tasto **Fissa**: fissata resta lì anche mentre lavori con un altro programma. Quando la chiudi (altro clic sull'icona, o clic fuori se non è fissata) torna com'era prima:
+stessa posizione, stessa misura, massimizzata se lo era. Se Claude Desktop è chiuso o nella barra di
+sistema, lo apre. Lo fa con un piccolo script di KWin che il widget carica da solo; nelle impostazioni
+la misura della tendina (Claude Desktop non scende sotto 632 × 442).
+
 ![Scorciatoie e microfono](screenshot/scorciatoie-e-microfono.png)
 
 ## Requisiti
@@ -63,6 +73,7 @@ E poi la **puntina** per tenere il popup aperto.
   - Il piano gratuito di claude.ai non comprende Claude Code: in quel caso usa «Solo claude.ai».
 - Per la voce: `whisper-cli` (pacchetto `whisper-cpp`) e PipeWire (`pw-record`) o ALSA (`arecord`)
 - Per le scorciatoie «Apri claude.ai / Apri Claude Code»: `busctl` (systemd) oppure `gdbus` (glib2)
+- Per la scelta «Claude Desktop»: Claude Desktop per Linux installato, KWin (Plasma su Wayland) e `busctl`
 
 ## Installazione
 
@@ -101,6 +112,10 @@ login) and **claude.ai** (the website) in one popup, with tabs. The interface is
   or waits for you to send it.
 - Keyboard shortcuts: open the popup, open claude.ai directly, open Claude Code directly.
 - Choose "Only claude.ai" if you are on the free plan (Claude Code needs a paid plan or a Console account).
+- If the Claude Desktop app is installed, you can choose it instead: a click on the icon brings the real
+  Claude Desktop window right under the icon, like a drop-down, with a slim bar on top (same color as the window, light or dark like Claude Desktop's theme) and a "pin" button
+  to keep it open while you work in another app; when you close it, it goes back as it was (a small KWin
+  script does this; real embedding of another app's window is not possible on Wayland).
 
 Requirements: Plasma 6, Python 3, `qt6-webengine`; `whisper-cpp` and PipeWire/ALSA for voice;
 Claude Code installed and logged in for the CLI tab.

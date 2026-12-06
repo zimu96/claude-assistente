@@ -11,7 +11,9 @@ import org.kde.plasma.plasma5support as P5Support
 KCM.SimpleKCM {
     id: pagina
     property string cfg_uso
-    readonly property string usoScelto: ["codice", "sito"].indexOf(cfg_uso) !== -1 ? cfg_uso : "entrambi"
+    readonly property string usoScelto: ["codice", "sito", "desktop"].indexOf(cfg_uso) !== -1 ? cfg_uso : "entrambi"
+    // con Claude Desktop microfono e voce del widget non servono (l'app ha la sua dettatura)
+    readonly property bool conVoce: usoScelto !== "desktop"
 
     property int cfg_scorciatoiaSito
     property int cfg_scorciatoiaCodice
@@ -142,13 +144,16 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
-            text: i18n("Premi di nuovo la stessa scorciatoia per chiudere. Se il popup è aperto sull'altra scheda, la scorciatoia cambia scheda. Le scorciatoie compaiono anche in Impostazioni di sistema → Scorciatoie → «Claude Assistente».")
+            text: pagina.usoScelto === "desktop"
+                  ? i18n("Apre e chiude Claude Desktop a tendina, come il clic sull'icona.")
+                  : i18n("Premi di nuovo la stessa scorciatoia per chiudere. Se il popup è aperto sull'altra scheda, la scorciatoia cambia scheda. Le scorciatoie compaiono anche in Impostazioni di sistema → Scorciatoie → «Claude Assistente».")
         }
 
         // ------------------------------------------------------------ microfono
-        Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Microfono") }
+        Kirigami.Separator { visible: pagina.conVoce; Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Microfono") }
 
         QQC2.ComboBox {
+            visible: pagina.conVoce
             id: avvioMic
             Kirigami.FormData.label: i18n("Avvia il microfono:")
             textRole: "testo"
@@ -163,6 +168,7 @@ KCM.SimpleKCM {
         }
 
         RowLayout {
+            visible: pagina.conVoce
             Kirigami.FormData.label: i18n("Si ferma da solo dopo:")
             QQC2.SpinBox {
                 id: silenzio
@@ -174,6 +180,7 @@ KCM.SimpleKCM {
 
         QQC2.ButtonGroup { id: gruppoInvio }
         QQC2.RadioButton {
+            visible: pagina.conVoce
             Kirigami.FormData.label: i18n("Quando si ferma:")
             QQC2.ButtonGroup.group: gruppoInvio
             text: i18n("Manda subito il messaggio a Claude")
@@ -181,6 +188,7 @@ KCM.SimpleKCM {
             onToggled: if (checked) pagina.cfg_inviaDopoVoce = true
         }
         QQC2.RadioButton {
+            visible: pagina.conVoce
             QQC2.ButtonGroup.group: gruppoInvio
             text: i18n("Scrive il testo e aspetta: lo mandi tu (clic su Invia)")
             checked: !pagina.cfg_inviaDopoVoce
@@ -189,10 +197,11 @@ KCM.SimpleKCM {
 
         QQC2.CheckBox {
             id: micSito
-            visible: pagina.usoScelto !== "codice"
+            visible: pagina.conVoce && pagina.usoScelto !== "codice"
             text: i18n("Microfono anche su claude.ai")
         }
         QQC2.Label {
+            visible: pagina.conVoce
             Layout.maximumWidth: Kirigami.Units.gridUnit * 22
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
@@ -203,15 +212,17 @@ KCM.SimpleKCM {
         }
 
         // ------------------------------------------------------------ Whisper
-        Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Voce (Whisper)") }
+        Kirigami.Separator { visible: pagina.conVoce; Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Voce (Whisper)") }
 
         QQC2.TextField {
+            visible: pagina.conVoce
             id: lingua
             Kirigami.FormData.label: i18n("Lingua:")
             placeholderText: "it"
         }
 
         QQC2.ComboBox {
+            visible: pagina.conVoce
             id: sceltaVoce
             Kirigami.FormData.label: i18n("Modello vocale:")
             Layout.minimumWidth: Kirigami.Units.gridUnit * 14
@@ -221,6 +232,7 @@ KCM.SimpleKCM {
             onActivated: pagina.cfg_modelloVoce = currentIndex === 0 ? "" : nomi[currentIndex - 1]
         }
         QQC2.Label {
+            visible: pagina.conVoce
             Layout.maximumWidth: Kirigami.Units.gridUnit * 22
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
@@ -231,6 +243,7 @@ KCM.SimpleKCM {
         }
 
         RowLayout {
+            visible: pagina.conVoce
             Kirigami.FormData.label: i18n("Scarica modello:")
             QQC2.ComboBox {
                 id: daScaricare
@@ -246,14 +259,14 @@ KCM.SimpleKCM {
         }
         QQC2.ProgressBar {
             Layout.fillWidth: true
-            visible: pagina.scarica
+            visible: pagina.conVoce && pagina.scarica
             from: 0
             to: (pagina.info.progresso && pagina.info.progresso.totale) || 1
             value: (pagina.info.progresso && pagina.info.progresso.fatto) || 0
         }
         QQC2.Label {
             readonly property var p: pagina.info.progresso || {}
-            visible: !!p.stato
+            visible: pagina.conVoce && !!p.stato
             text: p.stato === "scarico" ? i18n("Scarico %1: %2 / %3 MB", p.nome, Math.round(p.fatto / 1e6), Math.round(p.totale / 1e6))
                 : p.stato === "fatto" ? i18n("✔ %1 scaricato", p.nome)
                 : p.stato === "errore" ? i18n("Errore: %1", p.errore) : ""

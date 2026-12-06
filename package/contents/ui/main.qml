@@ -18,10 +18,18 @@ PlasmoidItem {
     property bool statoCaricato: false
     property string errore: ""
 
-    // Cosa usare (impostazioni): tutti e due, solo Claude Code (CLI) o solo claude.ai (va anche col piano gratuito)
-    readonly property string uso: ["codice", "sito"].indexOf(Plasmoid.configuration.uso) !== -1 ? Plasmoid.configuration.uso : "entrambi"
-    readonly property bool conCodice: uso !== "sito"
-    readonly property bool conSito: uso !== "codice"
+    // Cosa usare (impostazioni): tutti e due, solo Claude Code (CLI), solo claude.ai (va anche col piano
+    // gratuito) oppure Claude Desktop (l'app di Anthropic, mostrata a tendina sotto l'icona)
+    property bool desktopInstallato: true   // lo controlla ponte.py; se l'app non c'e' piu' si torna alle schede
+    readonly property string uso: {
+        const u = Plasmoid.configuration.uso
+        if (u === "desktop")
+            return desktopInstallato ? "desktop" : "entrambi"
+        return ["codice", "sito"].indexOf(u) !== -1 ? u : "entrambi"
+    }
+    readonly property bool conDesktop: uso === "desktop"
+    readonly property bool conCodice: uso === "entrambi" || uso === "codice"
+    readonly property bool conSito: uso === "entrambi" || uso === "sito"
     // scheda mostrata: 0 = Claude Code, 1 = claude.ai
     readonly property int schedaVisibile: uso === "codice" ? 0 : uso === "sito" ? 1
                                         : (Plasmoid.configuration.modalita === "sito" ? 1 : 0)
@@ -29,7 +37,12 @@ PlasmoidItem {
     Plasmoid.icon: iconaFile
     Plasmoid.title: "Claude"
     toolTipMainText: "Claude Assistente"
-    toolTipSubText: stato.inCorso ? i18n("Claude sta rispondendo…") : i18n("Clic per parlare con Claude")
+    toolTipSubText: conDesktop ? (errore ? "⚠ " + errore : i18n("Clic per aprire Claude Desktop"))
+                  : stato.inCorso ? i18n("Claude sta rispondendo…") : i18n("Clic per parlare con Claude")
+
+    // con Claude Desktop niente popup: il clic e la scorciatoia aprono la tendina (vedi alternaDesktop)
+    activationTogglesExpanded: !conDesktop
+    preferredRepresentation: conDesktop ? compactRepresentation : null
 
     // Puntina: se fisso, il popup non si chiude cliccando fuori
     hideOnWindowDeactivate: !Plasmoid.configuration.fisso
@@ -165,6 +178,10 @@ PlasmoidItem {
     }
 
     onExpandedChanged: function () {
+        if (root.expanded && root.conDesktop) {
+            Qt.callLater(function () { root.expanded = false })
+            return
+        }
         if (root.expanded) {
             root.aggiorna(true)
             const daScorciatoia = root.apertoDaScorciatoia
@@ -179,6 +196,62 @@ PlasmoidItem {
     Component.onCompleted: {
         aggiorna()
         registraScorciatoie()
+        controllaDesktop()
+    }
+
+    // ------------------------------------------------------------ Claude Desktop a tendina
+    // Su Wayland la finestra di un altro programma non entra nel widget: uno script di KWin
+    // (code/tendina.js, lo carica ponte.py) mette la finestra vera di Claude Desktop sotto
+    // l'icona e, quando si chiude, la rimette com'era.
+    function controllaDesktop() {
+        if (Plasmoid.configuration.uso !== "desktop")
+            return
+        esegui(["controlla-desktop"], function (r) {
+            if (r && r.ok)
+                root.desktopInstallato = !!r.installato
+        })
+    }
+
+    property double ultimoDesktop: 0
+    function alternaDesktop() {
+        const ora = Date.now()
+        if (ora - ultimoDesktop < 350)   // doppio clic: conta come uno
+            return
+        ultimoDesktop = ora
+        errore = ""
+        // centro dell'icona sullo schermo: la tendina si apre li' sotto (-1 = la trova KWin col mouse)
+        let x = -1, y = -1
+        const icona = root.compactRepresentationItem
+        if (icona && icona.width > 0) {
+            const p = icona.mapToGlobal(icona.width / 2, icona.height / 2)
+            x = Math.round(p.x)
+            y = Math.round(p.y)
+        }
+        esegui(["desktop", "alterna", x, y, Plasmoid.configuration.larghezza, Plasmoid.configuration.altezza,
+                Plasmoid.configuration.fisso ? 1 : 0], function (r) {
+            if (!r || !r.ok)
+                root.errore = (r && r.errore) || i18n("Claude Desktop non risponde")
+        })
+    }
+
+    // rimette a posto la finestra e toglie lo script da KWin (al prossimo clic si ricarica
+    // con le impostazioni nuove)
+    function spegniDesktop() {
+        esegui(["desktop", "spegni"], function () {})
+    }
+    onConDesktopChanged: {
+        if (conDesktop)
+            controllaDesktop()
+        else
+            spegniDesktop()
+    }
+    Connections {
+        target: Plasmoid.configuration
+        ignoreUnknownSignals: true
+        function onUsoChanged() { root.controllaDesktop() }
+        function onFissoChanged() { if (root.conDesktop) Qt.callLater(root.spegniDesktop) }
+        function onLarghezzaChanged() { if (root.conDesktop) Qt.callLater(root.spegniDesktop) }
+        function onAltezzaChanged() { if (root.conDesktop) Qt.callLater(root.spegniDesktop) }
     }
 
     // ------------------------------------------------------------ microfono (uno solo per le due schede)
@@ -323,6 +396,10 @@ PlasmoidItem {
     Connections {
         target: Plasmoid
         function onActivated() {
+            if (root.conDesktop) {   // scorciatoia generale con Claude Desktop: apre/chiude la tendina
+                root.alternaDesktop()
+                return
+            }
             // il popup si e' appena aperto/chiuso da solo (scorciatoia generale)
             Qt.callLater(function () {
                 if (root.expanded)
@@ -334,6 +411,10 @@ PlasmoidItem {
     // scheda: "tutti" | "sito" | "codice"
     property double ultimaApertura: 0
     function richiestaScorciatoia(scheda) {
+        if (conDesktop) {
+            alternaDesktop()
+            return
+        }
         const ora = Date.now()
         let voluta = schedaVisibile
         if (scheda === "sito" && conSito)
@@ -447,7 +528,9 @@ PlasmoidItem {
         property bool eraAperto: false
         onPressed: eraAperto = root.expanded
         onClicked: function (mouse) {
-            if (mouse.button === Qt.MiddleButton) {
+            if (root.conDesktop) {
+                root.alternaDesktop()
+            } else if (mouse.button === Qt.MiddleButton) {
                 // clic centrale: apre direttamente claude.ai (se e' in uso)
                 if (root.uso === "entrambi")
                     Plasmoid.configuration.modalita = "sito"

@@ -4,7 +4,7 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
-    <!-- cosa mostrare: entrambi | codice (solo Claude Code) | sito (solo claude.ai) -->
+    <!-- cosa mostrare: entrambi | codice (solo Claude Code) | sito (solo claude.ai) | desktop (app Claude Desktop a tendina) -->
     <entry name="uso" type="String"><default>entrambi</default></entry>
     <entry name="modalita" type="String"><default>codice</default></entry>
     <entry name="fisso" type="Bool"><default>false</default></entry>

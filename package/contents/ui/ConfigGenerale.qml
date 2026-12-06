@@ -15,7 +15,9 @@ KCM.SimpleKCM {
     property alias cfg_larghezza: larghezza.value
     property alias cfg_altezza: altezza.value
     property string cfg_uso
-    readonly property string usoScelto: ["codice", "sito"].indexOf(cfg_uso) !== -1 ? cfg_uso : "entrambi"
+    readonly property string usoScelto: ["codice", "sito", "desktop"].indexOf(cfg_uso) !== -1 ? cfg_uso : "entrambi"
+    readonly property bool conCodice: usoScelto === "entrambi" || usoScelto === "codice"
+    property var desktopInfo: null   // Claude Desktop installato? (ponte.py controlla-desktop)
 
     readonly property string ponte: decodeURIComponent(Qt.resolvedUrl("../code/ponte.py").toString().replace("file://", ""))
     property var info: ({ claude: "" })
@@ -52,7 +54,9 @@ KCM.SimpleKCM {
                 const r = JSON.parse(d.stdout)
                 if (r.modelli !== undefined)
                     pagina.info = r
-                if (r.installato !== undefined)
+                if (r.comando !== undefined && r.login === undefined)
+                    pagina.desktopInfo = r
+                else if (r.installato !== undefined)
                     pagina.claudeInfo = r
             } catch (e) {}
         }
@@ -60,10 +64,11 @@ KCM.SimpleKCM {
     function leggi() { esec.connectSource("python3 '" + ponte + "' modello-stato #" + (++n)) }
     Component.onCompleted: {
         leggi()
-        if (usoScelto !== "sito")
+        esec.connectSource("python3 '" + ponte + "' controlla-desktop #" + (++n))
+        if (conCodice)
             controllaClaude()
     }
-    onUsoSceltoChanged: if (usoScelto !== "sito" && !claudeInfo) controllaClaude()
+    onConCodiceChanged: if (conCodice && !claudeInfo) controllaClaude()
 
     Kirigami.FormLayout {
         Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Cosa usare") }
@@ -88,6 +93,14 @@ KCM.SimpleKCM {
             checked: pagina.usoScelto === "sito"
             onToggled: if (checked) pagina.cfg_uso = "sito"
         }
+        QQC2.RadioButton {
+            QQC2.ButtonGroup.group: gruppoUso
+            // solo se Claude Desktop e' installato (o se era gia' scelto)
+            visible: (pagina.desktopInfo && pagina.desktopInfo.installato) || pagina.usoScelto === "desktop"
+            text: i18n("Claude Desktop (l'app, si apre a tendina sotto l'icona)")
+            checked: pagina.usoScelto === "desktop"
+            onToggled: if (checked) pagina.cfg_uso = "desktop"
+        }
         QQC2.Label {
             Layout.maximumWidth: Kirigami.Units.gridUnit * 22
             wrapMode: Text.Wrap
@@ -95,31 +108,40 @@ KCM.SimpleKCM {
             opacity: 0.7
             text: i18n("Claude Code va installato sul computer, col login fatto, e serve un piano Pro, Max, Team, Enterprise o un account Console. Con il piano gratuito di claude.ai scegli «Solo claude.ai».")
         }
+        QQC2.Label {
+            visible: pagina.usoScelto === "desktop"
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            text: pagina.desktopInfo && !pagina.desktopInfo.installato
+                  ? i18n("⚠ Claude Desktop non risulta installato: finché non c'è, il widget usa le due schede.")
+                  : i18n("Su Wayland un programma non si può mettere dentro un widget: il clic sull'icona porta la finestra vera di Claude Desktop qui sotto (senza bordo, sopra le altre) con una barretta sopra: il tasto «Fissa» la tiene aperta mentre usi un altro programma. Quando la chiudi, o clicchi fuori se non è fissata, la rimette com'era. Se Claude Desktop è chiuso o nella barra di sistema, lo apre. Microfono e voce del widget qui non servono: Claude Desktop ha la sua dettatura.")
+        }
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18n("Claude Code")
-            visible: pagina.usoScelto !== "sito"
+            visible: pagina.conCodice
         }
 
         ComeInstallare {
             Kirigami.FormData.label: i18n("Stato:")
             Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-            visible: pagina.usoScelto !== "sito"
+            visible: pagina.conCodice
             info: pagina.claudeInfo
             onRiprova: pagina.controllaClaude()
         }
 
         QQC2.TextField {
             id: comando
-            visible: pagina.usoScelto !== "sito"
+            visible: pagina.conCodice
             onEditingFinished: pagina.controllaClaude()
             Kirigami.FormData.label: i18n("Comando claude:")
             Layout.minimumWidth: Kirigami.Units.gridUnit * 16
             placeholderText: i18n("automatico: %1", pagina.info.claude || "claude")
         }
         QQC2.Label {
-            visible: pagina.usoScelto !== "sito"
+            visible: pagina.conCodice
             Layout.maximumWidth: Kirigami.Units.gridUnit * 22
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
@@ -129,7 +151,7 @@ KCM.SimpleKCM {
 
         RowLayout {
             Kirigami.FormData.label: i18n("Cartella di lavoro:")
-            visible: pagina.usoScelto !== "sito"
+            visible: pagina.conCodice
             QQC2.TextField {
                 id: cartella
                 Layout.minimumWidth: Kirigami.Units.gridUnit * 14
@@ -147,7 +169,7 @@ KCM.SimpleKCM {
 
         QQC2.ComboBox {
             id: permessi
-            visible: pagina.usoScelto !== "sito"
+            visible: pagina.conCodice
             Kirigami.FormData.label: i18n("Permessi:")
             textRole: "testo"
             valueRole: "valore"
@@ -163,7 +185,7 @@ KCM.SimpleKCM {
 
         QQC2.TextField {
             id: modello
-            visible: pagina.usoScelto !== "sito"
+            visible: pagina.conCodice
             Kirigami.FormData.label: i18n("Modello:")
             placeholderText: i18n("vuoto = predefinito (es. opus, sonnet)")
         }
@@ -172,6 +194,14 @@ KCM.SimpleKCM {
 
         QQC2.SpinBox { id: larghezza; Kirigami.FormData.label: i18n("Larghezza:"); from: 300; to: 1600; stepSize: 20 }
         QQC2.SpinBox { id: altezza; Kirigami.FormData.label: i18n("Altezza:"); from: 300; to: 1400; stepSize: 20 }
+        QQC2.Label {
+            visible: pagina.usoScelto === "desktop"
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+            text: i18n("Claude Desktop non si stringe sotto 632 × 442: se scegli meno, usa il suo minimo.")
+        }
         QQC2.Label {
             text: i18n("Scorciatoie da tastiera e microfono: pagina \"Scorciatoie e microfono\" qui a sinistra.")
             font: Kirigami.Theme.smallFont

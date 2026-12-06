@@ -23,6 +23,10 @@ Comandi (stampano sempre JSON su stdout):
                                  -> registra in KDE le scorciatoie "apri claude.ai" e "apri Claude Code"
   apri <tutti|sito|codice>       -> lo lancia KDE quando premi la scorciatoia: avvisa il widget
   aspetta <istanza> <principale> -> il widget resta in attesa delle scorciatoie (esce quando arriva)
+  controlla-desktop              -> Claude Desktop e' installato?
+  desktop alterna <x> <y> <larghezza> <altezza> <fisso 0|1>
+                                 -> apre/chiude Claude Desktop a tendina sotto l'icona (script di KWin)
+  desktop spegni                 -> rimette a posto la finestra e toglie lo script da KWin
 """
 import base64
 import fcntl
@@ -1115,6 +1119,282 @@ def installa_icona():
         pass
 
 
+# ---------------------------------------------------------------- Claude Desktop "a tendina"
+#
+# Su Wayland la finestra di un altro programma non si puo' mettere dentro il widget. Allora uno
+# script QML di KWin (code/tendina.qml + tendina-logica.js) prende la finestra vera di Claude
+# Desktop e la mette sotto l'icona, senza bordo e sopra le altre, con una barretta sopra (tasto
+# per fissarla); quando la chiudi la rimette com'era. Lo script resta caricato in KWin e si
+# comanda con le sue scorciatoie (premute qui con kglobalaccel).
+# Se la finestra non c'e' (app chiusa, o nella barra di sistema) lancio Claude Desktop: se e' gia'
+# aperto, il secondo avvio fa solo ricomparire la sua finestra, che lo script mette a tendina.
+
+CLASSE_DESKTOP = "com.anthropic.Claude"
+TENDINA = "claudeassistente-tendina"
+TENDINA_CARTELLA = os.path.join(DATI, "tendina")
+TENDINA_CONF = os.path.join(DATI, "tendina.json")
+MODELLO_TENDINA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tendina.qml")
+LOGICA_TENDINA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tendina-logica.js")
+
+
+def dbus(servizio, oggetto, interfaccia, metodo, firma="", *args):
+    """Chiamata D-Bus. Ritorna (ok, valori). Con busctl i valori sono quelli veri (JSON);
+    con gdbus (sistemi senza systemd) solo numeri e vero/falso, per le chiamate semplici."""
+    args = [str(a) for a in args]
+    if shutil.which("busctl"):
+        cmd = ["busctl", "--user", "--json=short", "call", servizio, oggetto, interfaccia, metodo]
+        if firma:
+            cmd += [firma, *args]
+    elif shutil.which("gdbus"):
+        cmd = ["gdbus", "call", "--session", "--dest", servizio, "--object-path", oggetto,
+               "--method", f"{interfaccia}.{metodo}", *args]
+    else:
+        return False, "serve busctl (systemd) o gdbus (glib2)"
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+    except Exception as e:  # noqa
+        return False, str(e)
+    if p.returncode != 0:
+        return False, (p.stderr or p.stdout).strip()
+    if cmd[0] == "busctl":
+        try:
+            return True, json.loads(p.stdout).get("data", []) if p.stdout.strip() else []
+        except ValueError:
+            return True, []
+    import re
+    valori = []
+    for m in re.finditer(r"\b(true|false)\b|int32 (-?\d+)", p.stdout):
+        valori.append(m.group(1) == "true" if m.group(1) else int(m.group(2)))
+    return True, valori
+
+
+def comando_desktop():
+    """Come si avvia Claude Desktop: la riga Exec del suo .desktop (com.anthropic.Claude),
+    altrimenti claude-desktop nel PATH. Lista vuota = non installato."""
+    import shlex
+    cartelle = [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")]
+    cartelle += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    cartelle += [os.path.expanduser("~/.local/share/flatpak/exports/share"), "/var/lib/flatpak/exports/share"]
+    for c in cartelle:
+        f = os.path.join(c, "applications", CLASSE_DESKTOP + ".desktop")
+        try:
+            righe = open(f, encoding="utf-8").read().splitlines()
+        except OSError:
+            continue
+        gruppo = ""
+        for r in righe:
+            r = r.strip()
+            if r.startswith("["):
+                gruppo = r
+            elif gruppo == "[Desktop Entry]" and r.startswith("Exec="):
+                try:
+                    parti = shlex.split(r[5:])
+                except ValueError:
+                    break
+                # via i segnaposto (%U %f ...) che servono solo per aprire file/link
+                parti = [p.replace("%%", "%") for p in parti if not (len(p) == 2 and p[0] == "%")]
+                if parti and (shutil.which(parti[0]) or os.path.isfile(parti[0])):
+                    return parti
+                break
+    for c in (shutil.which("claude-desktop"), "/usr/lib/claude-desktop/claude-desktop"):
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return [c]
+    return []
+
+
+def finestre_desktop():
+    """Le finestre di Claude Desktop che KWin ha ora (anche minimizzate).
+    Lista vuota = nessuna; None = non lo so (KWin non ha risposto)."""
+    # la ricerca finestre di KWin (quella di KRunner) trova anche per classe: "anthropic"
+    ok, d = dbus("org.kde.KWin", "/WindowsRunner", "org.kde.krunner1", "Match", "s", "anthropic")
+    if not ok or not d or not isinstance(d[0], list):
+        return None
+    trovate = []
+    for r in d[0]:
+        uuid = str(r[0]).split("_", 1)[-1]
+        ok, info = dbus("org.kde.KWin", "/KWin", "org.kde.KWin", "getWindowInfo", "s", uuid)
+        if not ok or not info or not isinstance(info[0], dict):
+            continue
+        i = {k: (v.get("data") if isinstance(v, dict) else v) for k, v in info[0].items()}
+        if CLASSE_DESKTOP in (i.get("resourceClass"), i.get("desktopFile")) and not i.get("hasTransientParent"):
+            trovate.append(i)
+    return trovate
+
+
+def desktop_in_esecuzione():
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                if open(f"/proc/{pid}/comm").read().strip() == "claude-desktop":
+                    return True
+            except OSError:
+                pass
+    return False
+
+
+def avvia_desktop():
+    cmd = comando_desktop()
+    if not cmd:
+        return False
+    try:
+        subprocess.Popen(cmd, cwd=os.path.expanduser("~"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return False
+    return True
+
+
+def tema_desktop():
+    """Il tema di Claude Desktop, per dare alla barra della tendina il colore della finestra.
+    Claude Desktop salva nel suo config.json la scelta del tema (userThemeMode: light, dark o
+    system; se manca e' system) e i colori che la sua pagina usa per ogni tema
+    (bootPlaceholderColors). Con system segue il sistema, che leggo dal portale come fa lui
+    (color-scheme: 1 scuro, 2 chiaro).
+    Ritorna {"scuro": bool, "fondo": "#rrggbb"}; {} = non lo so (la barra segue Plasma)."""
+    cfg = {}
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    for f in (os.path.join(base, "Claude", "config.json"),
+              os.path.expanduser("~/.var/app/com.anthropic.Claude/config/Claude/config.json")):
+        try:
+            cfg = json.load(open(f, encoding="utf-8"))
+            break
+        except (OSError, ValueError):
+            continue
+    if not isinstance(cfg, dict):
+        cfg = {}
+    modo = cfg.get("userThemeMode")
+    if modo in ("light", "dark"):
+        scuro = modo == "dark"
+    else:
+        valore = None
+        for metodo in ("ReadOne", "Read"):  # Read: portali vecchi
+            ok, d = dbus("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                         "org.freedesktop.portal.Settings", metodo, "ss",
+                         "org.freedesktop.appearance", "color-scheme")
+            if ok:
+                valore = d
+                break
+        # busctl lo da' dentro una o due "scatole" (variant): [{"type":"v","data":[...]}]
+        while isinstance(valore, (list, dict)):
+            if isinstance(valore, dict):
+                valore = valore.get("data")
+            else:
+                valore = valore[0] if len(valore) == 1 else None
+        if valore not in (1, 2):
+            return {}
+        scuro = valore == 1
+    fondo = "#1f1f1f" if scuro else "#ffffff"
+    try:
+        c = cfg["bootPlaceholderColors"]["dark" if scuro else "light"]["sidebar"]
+        fondo = "#%02x%02x%02x" % tuple(max(0, min(255, int(c[k]))) for k in ("red", "green", "blue"))
+    except (KeyError, TypeError, ValueError):
+        pass
+    return {"scuro": scuro, "fondo": fondo}
+
+
+def premi_kwin(nome):
+    """Preme una scorciatoia di KWin (quelle registrate da tendina.qml)."""
+    return dbus("org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut", "s", nome)
+
+
+def tendina_caricata():
+    ok, d = dbus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", TENDINA)
+    return ok and bool(d) and d[0] is True
+
+
+def tendina_spegni():
+    """Rimette a posto la finestra (se era a tendina) e toglie lo script da KWin."""
+    if tendina_caricata():
+        premi_kwin("ClaudeAssistente Ripristina")
+        time.sleep(0.05)
+        dbus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", TENDINA)
+    # tendina.js = la 1.1.0 (script JS, senza barra)
+    for f in (TENDINA_CONF, os.path.join(DATI, "tendina.js")):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    shutil.rmtree(TENDINA_CARTELLA, ignore_errors=True)
+
+
+def tendina_alterna(conf, aperta=False):
+    """Apre/chiude la tendina. Lo script si ricarica solo se cambiano le impostazioni
+    (posizione dell'icona, misura, fissa, tema di Claude Desktop) o il widget e' stato
+    aggiornato. aperta = la tendina e' aperta ora: allora il clic la chiude e basta."""
+    import hashlib
+    modello = open(MODELLO_TENDINA, encoding="utf-8").read()
+    logica = open(LOGICA_TENDINA, encoding="utf-8").read()
+    conf = dict(conf, versione=hashlib.sha1((modello + logica).encode()).hexdigest()[:12])
+    try:
+        vecchia = json.load(open(TENDINA_CONF))
+    except Exception:
+        vecchia = None
+
+    def uguale(a, b):
+        # l'icona che si sposta di poco non conta (es. pannello fluttuante che si "stacca"
+        # quando la tendina lo tocca): altrimenti ogni clic ricaricherebbe e riaprirebbe
+        if not isinstance(a, dict) or {k: v for k, v in a.items() if k not in ("x", "y")} != \
+                {k: v for k, v in b.items() if k not in ("x", "y")}:
+            return False
+        try:
+            return abs(a["x"] - b["x"]) <= 40 and abs(a["y"] - b["y"]) <= 40
+        except (KeyError, TypeError):
+            return False
+    caricata = tendina_caricata()
+    if uguale(vecchia, conf) and caricata:
+        return premi_kwin("ClaudeAssistente Tendina")
+    # era aperta: tendina_spegni la chiude (e' quello che chiedeva il clic), il nuovo script
+    # resta pronto per il clic dopo
+    subito = not (aperta and caricata and vecchia is not None)
+    tendina_spegni()
+    # ogni volta una cartella nuova: KWin tiene in memoria i file QML (e l'elenco dei file
+    # delle cartelle) gia' visti, e non vedrebbe quelli nuovi o cambiati
+    cartella = os.path.join(TENDINA_CARTELLA, "%d-%d" % (time.time_ns(), os.getpid()))
+    os.makedirs(cartella)
+    # appena caricato, lo script fa subito "alterna" (cioe' esegue questo clic)
+    testo = modello.replace("__CONF__", json.dumps(dict(conf, subito=subito))) \
+                   .replace("__LOGICA__", "tendina-logica.js")
+    with open(os.path.join(cartella, "tendina-logica.js"), "w", encoding="utf-8") as f:
+        f.write(logica)
+    qml = os.path.join(cartella, "tendina.qml")
+    with open(qml, "w", encoding="utf-8") as f:
+        f.write(testo)
+    ok, d = dbus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadDeclarativeScript", "ss", qml, TENDINA)
+    if not ok or not d or not isinstance(d[0], int) or d[0] < 0:
+        return False, "KWin non ha caricato lo script della tendina" + (f": {d}" if not ok else "")
+    ok, out = dbus("org.kde.KWin", f"/Scripting/Script{d[0]}", "org.kde.kwin.Script", "run")
+    if not ok:
+        dbus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", TENDINA)
+        return False, f"KWin non ha avviato lo script della tendina: {out}"
+    with open(TENDINA_CONF, "w") as f:
+        json.dump(conf, f)
+    return True, ""
+
+
+def desktop_alterna(x, y, larghezza, altezza, fisso):
+    def numero(v, base):
+        try:
+            return int(round(float(v)))
+        except (TypeError, ValueError):
+            return base
+    if not comando_desktop():
+        esci({"ok": False, "errore": "Claude Desktop non è installato"})
+    finestre = finestre_desktop()
+    avviato = False
+    # niente finestra: lo avvio (se e' nella barra di sistema, il secondo avvio fa ricomparire la finestra)
+    if finestre == [] or (finestre is None and not desktop_in_esecuzione()):
+        avviato = avvia_desktop()
+    # aperta a tendina = visibile, sopra le altre e senza bordi (come la mette tendina-logica.js)
+    aperta = any(not f.get("minimized") and f.get("keepAbove") and f.get("noBorder") for f in finestre or [])
+    ok, errore = tendina_alterna({"x": numero(x, -1), "y": numero(y, -1),
+                                  "larghezza": max(300, numero(larghezza, 480)),
+                                  "altezza": max(300, numero(altezza, 680)), "fisso": fisso == "1",
+                                  "tema": tema_desktop()}, aperta)
+    if not ok:
+        esci({"ok": False, "errore": errore or "KWin non risponde"})
+    esci({"ok": True, "avviato": avviato})
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -1182,6 +1462,17 @@ def main():
     elif c == "aspetta":
         a += [""] * 3
         aspetta(a[1] or "0", a[2] == "1")
+    elif c == "controlla-desktop":
+        cmd = comando_desktop()
+        esci({"ok": True, "installato": bool(cmd), "comando": " ".join(cmd)})
+    elif c == "desktop":
+        a += [""] * 7
+        if a[1] == "alterna":
+            desktop_alterna(a[2], a[3], a[4], a[5], a[6])
+        elif a[1] == "spegni":
+            tendina_spegni()
+            esci({"ok": True})
+        esci({"ok": False, "errore": f"desktop: comando sconosciuto {a[1]}"})
     elif c == "modello-scarica":
         modello_scarica(a[1] if len(a) > 1 else "small")
     elif c == "_scarica":
