@@ -53,14 +53,17 @@ Le scorciatoie da tastiera (impostazioni → «Scorciatoie e microfono»):
 
 E poi la **puntina** per tenere il popup aperto.
 
-**Claude Desktop** (dalla 1.1.0, la scelta compare solo se l'app è installata): su Wayland la finestra di
+**Claude Desktop** (dalla 1.1.3, la scelta compare solo se l'app è installata): su Wayland la finestra di
 un altro programma non si può mettere dentro un widget, quindi il clic sull'icona (o la scorciatoia «Apri»)
 porta la **finestra vera** di Claude Desktop subito sotto l'icona, senza bordo e sopra le altre, come una
 tendina, con una barretta sopra (dello stesso colore della finestra, chiara o scura come il tema scelto in
-Claude Desktop) e il tasto **Fissa**: fissata resta lì anche mentre lavori con un altro programma. Quando la chiudi (altro clic sull'icona, o clic fuori se non è fissata) torna com'era prima:
-stessa posizione, stessa misura, massimizzata se lo era. Se Claude Desktop è chiuso o nella barra di
-sistema, lo apre. Lo fa con un piccolo script di KWin che il widget carica da solo; nelle impostazioni
-la misura della tendina (Claude Desktop non scende sotto 632 × 442).
+Claude Desktop) e il tasto **Fissa**: fissata resta lì anche mentre lavori con un altro programma. Quando
+la chiudi (altro clic sull'icona, o clic fuori se non è fissata) torna com'era prima: stessa posizione,
+stessa misura, massimizzata se lo era. Se Claude Desktop è chiuso o nella barra di sistema, lo apre. Lo fa
+con un piccolo script di KWin che il widget carica da solo; nelle impostazioni la misura della tendina
+(Claude Desktop non scende sotto 632 × 442).
+
+![Claude Desktop a tendina sotto l'icona, fissata](screenshot/claude-desktop-tendina.png)
 
 ![Scorciatoie e microfono](screenshot/scorciatoie-e-microfono.png)
 
